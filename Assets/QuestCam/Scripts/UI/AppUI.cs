@@ -162,22 +162,20 @@ namespace QuestCam.UI
             _dockRecording = UiKit.CreateRect("Recording", _cameraPanel);
             UiKit.Stretch(_dockRecording);
 
-            var recPill = UiKit.CreateRoundedPanel("RecPill", _dockRecording, new Color(0.05f, 0.06f, 0.08f, 0.55f), 44);
-            UiKit.SetAnchoredRect(recPill, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(330f, 116f));
+            var corner = new Vector2(1f, 0f);
+            var recPill = UiKit.CreateRoundedPanel("RecPill", _dockRecording, UiKit.ColorBg, 38);
+            UiKit.SetAnchoredRect(recPill, corner, corner, new Vector2(-20f, 6f), new Vector2(252f, 80f));
 
-            _recDot = UiKit.CreateRoundedPanel("RecDot", recPill, UiKit.ColorDanger, 9);
-            UiKit.SetAnchoredRect(_recDot, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(28f, 0f), new Vector2(20f, 20f));
+            _recDot = UiKit.CreateRoundedPanel("RecDot", recPill, UiKit.ColorDanger, 7);
+            UiKit.SetAnchoredRect(_recDot, new Vector2(0f, 0.5f), center, new Vector2(24f, 0f), new Vector2(14f, 14f));
 
-            _recTimer = UiKit.CreateText("Timer", recPill, "00:00", 34, TextAnchor.MiddleLeft, UiKit.ColorText);
+            _recTimer = UiKit.CreateText("Timer", recPill, "00:00", 28, TextAnchor.MiddleLeft, UiKit.ColorText);
             UiKit.SetAnchoredRect(_recTimer.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(60f, 0f), new Vector2(150f, 50f));
+                new Vector2(43f, 0f), new Vector2(123f, 48f));
 
-            var stop = UiKit.CreateRoundedButton("Stop", recPill, "■", 34, () => App.PrimaryAction(),
-                new Color(0.93f, 0.24f, 0.28f, 1f), 26);
+            var stop = UiKit.CreateRoundedButton("Stop", recPill, "■", 29, App.PrimaryAction, UiKit.ColorPanelAlt, 26);
             UiKit.SetAnchoredRect((RectTransform)stop.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-18f, 0f), new Vector2(80f, 80f));
+                new Vector2(-6f, 0f), new Vector2(76f, 70f));
 
             _dockRecording.gameObject.SetActive(false);
         }
@@ -501,6 +499,7 @@ namespace QuestCam.UI
 
         public void SetRecording(bool recording, float seconds)
         {
+            if (recording && !_dockRecording.gameObject.activeSelf) _toast.gameObject.SetActive(false);
             if (_dockIdle != null) _dockIdle.gameObject.SetActive(!recording);
             if (_dockRecording != null) _dockRecording.gameObject.SetActive(recording);
 
@@ -508,7 +507,13 @@ namespace QuestCam.UI
             if (second != _timerSecond)
             {
                 _timerSecond = second;
-                if (recording) _recTimer.text = FormatTime(seconds);
+                if (recording)
+                {
+                    int remaining = Mathf.Max(0, App.Settings.maxClipSeconds - second);
+                    bool ending = App.Settings.maxClipSeconds > 0 && remaining <= 10;
+                    _recTimer.text = ending ? $"−{FormatTime(remaining)}" : FormatTime(seconds);
+                    _recTimer.color = ending ? new Color(1f, 0.80f, 0.42f) : UiKit.ColorText;
+                }
             }
             if (_recDot != null && _dockRecording != null)
                 _recDot.gameObject.SetActive(recording && App != null && App.Settings.showRecIndicator);
