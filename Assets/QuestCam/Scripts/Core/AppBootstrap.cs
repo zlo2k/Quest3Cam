@@ -68,7 +68,7 @@ namespace QuestCam
             Recorder.Saved += OnVideoSaved;
             Recorder.Failed += OnRecorderFailed;
 
-            Cameras.Initialize(new Vector2Int(Settings.eyeWidth, Settings.eyeHeight), Settings.captureFps);
+            ConfigureCameras();
             _initialized = true;
 
             if (!string.IsNullOrEmpty(_pendingCommand))
@@ -214,7 +214,6 @@ namespace QuestCam
 
         private void ApplySettingsToUi()
         {
-            UI.SetLayoutLabel(Settings.layout);
             UI.SetMicLabel(Settings.recordAudio);
             UI.SetStereoLabel(Settings.stereoPreview);
             UI.SetGridVisible(Settings.showGrid);
@@ -224,14 +223,29 @@ namespace QuestCam
 
         // --------------------------------------------------------------- camera
 
+        private void ConfigureCameras()
+        {
+            _resolutions.Clear();
+            UI.SetStatus("Запуск камеры…");
+            Cameras.Configure(Settings);
+        }
+
+        private void ChangeLayout(StereoLayout layout)
+        {
+            bool changeStreams = layout.IsStereo() != Settings.layout.IsStereo();
+            Settings.layout = layout;
+            Settings.Save();
+            if (changeStreams) ConfigureCameras();
+            RefreshUi();
+        }
+
         private void OnCamerasReady()
         {
             _resolutions = Cameras.GetSupportedResolutions();
             _resIndex = FindResolutionIndex(Cameras.EyeResolution);
             UI.SetStatus(BuildStatusText());
-            UI.SetLayoutLabel(Settings.layout);
             UI.SetPreviewLayout(Settings.layout, Cameras.EyeResolution);
-            UI.Toast($"Камера готова: {Cameras.EyeResolution.x}×{Cameras.EyeResolution.y}");
+            if (UI.Current == AppUI.Screen.Settings) UI.RefreshSettings();
         }
 
         private void OnCamerasFailed(string message)
@@ -259,10 +273,9 @@ namespace QuestCam
 
         private string BuildStatusText()
         {
-            if (Cameras == null || !Cameras.IsReady) return "камера: запуск…";
-            var frame = Settings.layout.FrameSize(Cameras.EyeResolution);
-            return $"{Cameras.EyeResolution.x}×{Cameras.EyeResolution.y} на глаз  ·  {Settings.captureFps} fps  ·  " +
-                   $"{(Settings.codec == "hevc" ? "HEVC" : "H.264")}  ·  файл {frame.x}×{frame.y}";
+            if (Cameras == null || !Cameras.IsReady) return "Запуск камеры…";
+            return $"{Settings.layout.ShortLabel()}   ·   {ResolutionLabel()} на глаз" +
+                   (Mode == AppMode.Video ? $"   ·   {Settings.captureFps} fps" : "");
         }
 
         // ----------------------------------------------------------------- loop
@@ -281,7 +294,6 @@ namespace QuestCam
                 if (composed && UI != null)
                 {
                     UI.SetPreviewTexture(Composer.Composite);
-                    UI.SetPreviewLayout(Settings.layout, Cameras != null && Cameras.EyeResolution != Vector2Int.zero ? Cameras.EyeResolution : new Vector2Int(Settings.eyeWidth, Settings.eyeHeight));
                 }
             }
 
@@ -324,7 +336,7 @@ namespace QuestCam
             if (Recorder.IsRecording) return;
             Mode = mode;
             UI.SetModeLabel(mode);
-            UI.Toast(mode == AppMode.Photo ? "Режим: фото" : "Режим: видео");
+            UI.SetStatus(BuildStatusText());
         }
 
         public void PrimaryAction()
@@ -334,8 +346,17 @@ namespace QuestCam
                 TogglePlayback();
                 return;
             }
+            if (UI.Current != AppUI.Screen.Camera) return;
             if (Mode == AppMode.Photo) TakePhoto();
             else ToggleRecording();
+        }
+
+        private bool PrepareCapture()
+        {
+            if (Cameras.IsReady && Composer.Compose(Cameras.LeftTexture, Cameras.RightTexture, Cameras.EyeResolution,
+                    Settings.layout, Settings.monoEye, Settings.flipSourceY, Settings.flipSourceX, false)) return true;
+            UI.Toast("Кадр с камеры ещё не готов");
+            return false;
         }
 
         public void TakePhoto()
@@ -345,6 +366,7 @@ namespace QuestCam
                 UI.Toast("Идёт запись видео — сначала остановите её.");
                 return;
             }
+            if (!PrepareCapture()) return;
             Photo.Capture(Composer, Settings, Cameras,
                 uri => UI.Toast("Фото сохранено в галерею"),
                 error => UI.Toast(error, 4f));
@@ -358,6 +380,7 @@ namespace QuestCam
                 UI.Toast("Остановка записи…");
                 return;
             }
+            if (!PrepareCapture()) return;
             if (Recorder.StartRecording())
             {
                 UI.Toast("Запись пошла");
@@ -382,12 +405,8 @@ namespace QuestCam
 
         public void CycleLayout()
         {
-            Settings.layout = Settings.layout.Next();
-            Settings.Save();
-            UI.SetLayoutLabel(Settings.layout);
-            UI.SetPreviewLayout(Settings.layout, Cameras != null && Cameras.EyeResolution != Vector2Int.zero ? Cameras.EyeResolution : new Vector2Int(Settings.eyeWidth, Settings.eyeHeight));
-            UI.SetStatus(BuildStatusText());
-            UI.RefreshSettings();
+            if (Recorder.IsRecording || Photo.IsBusy) return;
+            ChangeLayout(Settings.layout.Next());
             UI.Toast(Settings.layout.DisplayName());
         }
 
@@ -441,11 +460,12 @@ namespace QuestCam
 
             _resIndex = (_resIndex + 1) % _resolutions.Count;
             var res = _resolutions[_resIndex];
+            Settings.manualResolution = true;
             Settings.eyeWidth = res.x;
             Settings.eyeHeight = res.y;
             Settings.Save();
             UI.Toast($"Перезапуск камеры: {res.x}×{res.y}", 3f);
-            Cameras.Rebuild(res, Settings.captureFps);
+            ConfigureCameras();
             UI.RefreshSettings();
         }
 
@@ -454,7 +474,7 @@ namespace QuestCam
             Settings.captureFps = Settings.captureFps >= 60 ? 30 : 60;
             Settings.Save();
             UI.RefreshSettings();
-            if (Cameras.IsReady) Cameras.Rebuild(new Vector2Int(Settings.eyeWidth, Settings.eyeHeight), Settings.captureFps);
+            ConfigureCameras();
         }
 
         public void CycleCodec()
@@ -491,16 +511,21 @@ namespace QuestCam
             Settings.Save();
             Composer.Settings = Settings;
             Recorder.Initialize(Composer, Settings);
+            ConfigureCameras();
             ApplySettingsToUi();
             UI.Toast("Настройки сброшены");
         }
 
         // --------------------------------------------------------------- screens
 
-        public void OpenSettings() => UI.ShowScreen(AppUI.Screen.Settings);
+        public void OpenSettings()
+        {
+            if (!Recorder.IsRecording && !Photo.IsBusy) UI.ShowScreen(AppUI.Screen.Settings);
+        }
 
         public void OpenGallery()
         {
+            if (Recorder.IsRecording) return;
             UI.ShowScreen(AppUI.Screen.Gallery);
             StartCoroutine(LoadGalleryRoutine());
         }
@@ -625,7 +650,7 @@ namespace QuestCam
                 Debug.Log("[QuestCam] App paused while recording - stopping clip");
                 Recorder.StopRecording();
             }
-            else if (!paused)
+            else if (!paused && _initialized)
             {
                 // The headset pose changed while we were paused; keep the panel reachable.
                 RecenterPanel();

@@ -8,11 +8,12 @@ namespace QuestCam
     [Serializable]
     public class AppSettings
     {
-        public int version = 2;
+        public int version = 3;
 
         // --- capture ---
         // Requested first, actual value comes from CameraSystem.EyeResolution (the PCA layer
         // falls back to the closest supported size for the same aspect ratio).
+        public bool manualResolution;
         public int eyeWidth = 1728;
         public int eyeHeight = 1728;
         public int captureFps = 30;
@@ -65,6 +66,11 @@ namespace QuestCam
                             loaded.bitrateMbps = 30;
                             loaded.layout = StereoLayout.SideBySide;
                             loaded.version = 2;
+                        }
+                        if (loaded.version < 3)
+                        {
+                            loaded.manualResolution = loaded.eyeWidth != 1728 || loaded.eyeHeight != 1728;
+                            loaded.version = 3;
                         }
                         loaded.Sanitize();
                         return loaded;

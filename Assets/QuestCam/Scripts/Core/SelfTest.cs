@@ -31,7 +31,8 @@ namespace QuestCam
             if (app.Cameras != null && app.Cameras.IsReady)
             {
                 sb.AppendLine($"eyeResolution={app.Cameras.EyeResolution.x}x{app.Cameras.EyeResolution.y}");
-                sb.AppendLine($"leftIntrinsics={app.Cameras.Left.Intrinsics.FocalLength.x:F1},{app.Cameras.Left.Intrinsics.FocalLength.y:F1} pp={app.Cameras.Left.Intrinsics.PrincipalPoint.x:F1},{app.Cameras.Left.Intrinsics.PrincipalPoint.y:F1}");
+                var activeCamera = app.Cameras.Left != null ? app.Cameras.Left : app.Cameras.Right;
+                sb.AppendLine($"intrinsics={activeCamera.Intrinsics.FocalLength.x:F1},{activeCamera.Intrinsics.FocalLength.y:F1} pp={activeCamera.Intrinsics.PrincipalPoint.x:F1},{activeCamera.Intrinsics.PrincipalPoint.y:F1}");
                 var supported = app.Cameras.GetSupportedResolutions();
                 var list = new StringBuilder();
                 foreach (var r in supported) list.Append($"{r.x}x{r.y} ");
@@ -48,8 +49,8 @@ namespace QuestCam
             {
                 // Let a few frames arrive so the composite is filled.
                 yield return new WaitForSeconds(1.5f);
-                DumpTexture(app.Cameras.LeftTexture, "left.png", sb);
-                DumpTexture(app.Cameras.RightTexture, "right.png", sb);
+                if (app.Cameras.LeftTexture != null) DumpTexture(app.Cameras.LeftTexture, "left.png", sb);
+                if (app.Cameras.RightTexture != null) DumpTexture(app.Cameras.RightTexture, "right.png", sb);
                 DumpTexture(app.Composer.Composite, "composite.png", sb);
                 sb.AppendLine($"compositeSize={app.Composer.FrameSize.x}x{app.Composer.FrameSize.y}");
                 sb.AppendLine($"layout={app.Settings.layout}");

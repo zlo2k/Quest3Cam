@@ -15,31 +15,38 @@ namespace QuestCam
             {
                 _resolutions = Cameras.GetSupportedResolutions();
             }
-            var resOptions = new List<string>();
+            var resOptions = new List<string> { "Авто · максимум 1:1" };
             var resValues = new List<Vector2Int>();
             foreach (var r in _resolutions)
             {
                 resOptions.Add($"{r.x} × {r.y}");
                 resValues.Add(r);
             }
-            int resCurrent = FindResolutionIndex(Cameras != null && Cameras.EyeResolution != Vector2Int.zero
-                ? Cameras.EyeResolution
-                : new Vector2Int(Settings.eyeWidth, Settings.eyeHeight));
+            var manualSize = new Vector2Int(Settings.eyeWidth, Settings.eyeHeight);
+            int resCurrent = resValues.IndexOf(manualSize) + 1;
+            if (Settings.manualResolution && resCurrent == 0)
+            {
+                resOptions.Add($"{manualSize.x} × {manualSize.y} (запрошено)");
+                resValues.Add(manualSize);
+                resCurrent = resValues.Count;
+            }
 
             list.Add(new SettingDescriptor
             {
                 Label = "Разрешение на глаз",
-                Options = resOptions.Count > 0 ? resOptions.ToArray() : new[] { "нет данных" },
-                Current = resCurrent,
+                Options = resOptions.ToArray(),
+                Current = Settings.manualResolution ? resCurrent : 0,
                 Apply = i =>
                 {
-                    if (i < 0 || i >= resValues.Count) return;
-                    var res = resValues[i];
-                    Settings.eyeWidth = res.x;
-                    Settings.eyeHeight = res.y;
+                    if (i < 0 || i > resValues.Count) return;
+                    Settings.manualResolution = i != 0;
+                    if (Settings.manualResolution)
+                    {
+                        Settings.eyeWidth = resValues[i - 1].x;
+                        Settings.eyeHeight = resValues[i - 1].y;
+                    }
                     Settings.Save();
-                    if (Recorder.IsRecording) Recorder.StopRecording();
-                    Cameras.Rebuild(res, Settings.captureFps);
+                    ConfigureCameras();
                     RefreshUi();
                 },
             });
@@ -53,9 +60,7 @@ namespace QuestCam
                 {
                     Settings.captureFps = i == 1 ? 60 : 30;
                     Settings.Save();
-                    if (Recorder.IsRecording) Recorder.StopRecording();
-                    if (Cameras.IsReady)
-                        Cameras.Rebuild(new Vector2Int(Settings.eyeWidth, Settings.eyeHeight), Settings.captureFps);
+                    ConfigureCameras();
                     RefreshUi();
                 },
             });
@@ -96,9 +101,7 @@ namespace QuestCam
                 Current = (int)Settings.layout,
                 Apply = i =>
                 {
-                    Settings.layout = (StereoLayout)Mathf.Clamp(i, 0, 2);
-                    Settings.Save();
-                    RefreshUi();
+                    ChangeLayout((StereoLayout)Mathf.Clamp(i, 0, 2));
                 },
             });
 
@@ -211,7 +214,6 @@ namespace QuestCam
         private void RefreshUi()
         {
             if (UI == null) return;
-            UI.SetLayoutLabel(Settings.layout);
             UI.SetMicLabel(Settings.recordAudio);
             UI.SetStereoLabel(Settings.stereoPreview);
             UI.SetGridVisible(Settings.showGrid);

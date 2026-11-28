@@ -20,6 +20,8 @@ namespace QuestCam.UI
 
         private GraphicRaycaster _raycaster;
         private PointerEventData _data;
+        private readonly System.Collections.Generic.List<RaycastResult> _hits = new();
+        private GameObject _pressedTarget;
         private GameObject _hover;
         private bool _wasPressed;
         private LineRenderer _line;
@@ -145,17 +147,17 @@ namespace QuestCam.UI
             _data.scrollDelta = Vector2.zero;
             _data.button = PointerEventData.InputButton.Left;
 
-            var results = new System.Collections.Generic.List<RaycastResult>();
-            _raycaster.Raycast(_data, results);
+            _hits.Clear();
+            _raycaster.Raycast(_data, _hits);
 
             GameObject target = null;
-            if (results.Count > 0)
+            if (_hits.Count > 0)
             {
-                for (int i = 0; i < results.Count; i++)
+                for (int i = 0; i < _hits.Count; i++)
                 {
-                    if (results[i].gameObject.activeInHierarchy)
+                    if (_hits[i].gameObject.activeInHierarchy)
                     {
-                        target = results[i].gameObject;
+                        target = _hits[i].gameObject;
                         break;
                     }
                 }
@@ -168,9 +170,8 @@ namespace QuestCam.UI
         private void ShowRay(Vector3 hitPoint)
         {
             if (_line == null) return;
-            bool hasAnchor = _anchor != null;
             Vector3 start = transform.position;
-            _line.enabled = hasAnchor || true;
+            _line.enabled = true;
             _line.SetPosition(0, start);
             _line.SetPosition(1, hitPoint);
 
@@ -209,14 +210,16 @@ namespace QuestCam.UI
             if (pressed && !_wasPressed)
             {
                 if (target != null && _data != null)
-                    ExecuteEvents.ExecuteHierarchy(target, _data, ExecuteEvents.pointerDownHandler);
+                    _pressedTarget = ExecuteEvents.ExecuteHierarchy(target, _data, ExecuteEvents.pointerDownHandler);
             }
             else if (!pressed && _wasPressed)
             {
-                if (target != null && _data != null)
+                if (_pressedTarget != null && _data != null)
                 {
-                    ExecuteEvents.ExecuteHierarchy(target, _data, ExecuteEvents.pointerUpHandler);
-                    ExecuteEvents.ExecuteHierarchy(target, _data, ExecuteEvents.pointerClickHandler);
+                    ExecuteEvents.Execute(_pressedTarget, _data, ExecuteEvents.pointerUpHandler);
+                    if (target != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) == _pressedTarget)
+                        ExecuteEvents.Execute(_pressedTarget, _data, ExecuteEvents.pointerClickHandler);
+                    _pressedTarget = null;
                 }
             }
             _wasPressed = pressed;
@@ -227,6 +230,9 @@ namespace QuestCam.UI
             if (_hover != null && _data != null)
                 ExecuteEvents.ExecuteHierarchy(_hover, _data, ExecuteEvents.pointerExitHandler);
             _hover = null;
+            if (_pressedTarget != null && _data != null)
+                ExecuteEvents.Execute(_pressedTarget, _data, ExecuteEvents.pointerUpHandler);
+            _pressedTarget = null;
         }
     }
 }

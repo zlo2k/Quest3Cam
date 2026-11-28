@@ -27,7 +27,7 @@ namespace QuestCam
 
         private bool EnsureTarget(Vector2Int frameSize)
         {
-            if (Composite != null && FrameSize == frameSize) return true;
+            if (Composite != null && Composite.IsCreated() && FrameSize == frameSize) return true;
             Release();
             FrameSize = frameSize;
             var desc = new RenderTextureDescriptor(frameSize.x, frameSize.y, RenderTextureFormat.ARGB32, 0)
@@ -63,6 +63,11 @@ namespace QuestCam
         public bool Compose(Texture left, Texture right, Vector2Int eyeResolution, StereoLayout layout,
             int monoEye, bool flipY, bool flipX, bool swapEyes)
         {
+            if (!layout.IsStereo())
+            {
+                var source = monoEye == 0 ? left : right;
+                left = right = source;
+            }
             if (left == null || right == null) return false;
             if (!EnsureMaterial()) return false;
 

@@ -21,11 +21,13 @@ namespace QuestCam
 
         public string LastError { get; private set; } = string.Empty;
         public string LastSavedName { get; private set; } = string.Empty;
-        public long EncodedFrames => _bridge?.EncodedFrames ?? 0;
+        private long _encodedFrames;
+        private long _droppedFrames;
+        public long EncodedFrames => _bridge?.EncodedFrames ?? _encodedFrames;
         public string EncoderName => _bridge?.EncoderName ?? "n/a";
         public long FramesPushed { get; private set; }
         public long Readbacks { get; private set; }
-        public long DroppedFrames => _bridge?.DroppedFrames ?? 0;
+        public long DroppedFrames => _bridge?.DroppedFrames ?? _droppedFrames;
         public bool IsRecording => Current == State.Recording;
 
         public event Action<string> Saved;      // content uri
@@ -44,6 +46,7 @@ namespace QuestCam
         private readonly System.Diagnostics.Stopwatch _clock = new();
         private float _lastDuration;
         private bool _readbackPending;
+        private AsyncGPUReadbackRequest _readback;
         private byte[] _frameBytes;
         private bool _requestKeyFrame;
 
@@ -83,6 +86,8 @@ namespace QuestCam
             _frameDurationUs = 1000000L / _fps;
             _lastFrameIndex = -1;
             _readbackPending = false;
+            _encodedFrames = 0;
+            _droppedFrames = 0;
             FramesPushed = 0;
             Readbacks = 0;
             _lastDuration = 0f;
@@ -128,7 +133,7 @@ namespace QuestCam
 
             _nv12.Convert(_composer.Composite, true);
             _readbackPending = true;
-            AsyncGPUReadback.Request(_nv12.Output, 0, TextureFormat.R8, OnReadback);
+            _readback = AsyncGPUReadback.Request(_nv12.Output, 0, TextureFormat.R8, OnReadback);
         }
 
         private void OnReadback(AsyncGPUReadbackRequest request)
@@ -191,11 +196,14 @@ namespace QuestCam
         public void StopRecording()
         {
             if (Current != State.Recording) return;
+            if (_readbackPending) _readback.WaitForCompletion();
             Current = State.Stopping;
             _lastDuration = (float)(Time.realtimeSinceStartupAsDouble - _startTime);
             _readbackPending = false;
 
             string error = _bridge != null ? _bridge.Finish() : "recorder missing";
+            _encodedFrames = EncodedFrames;
+            _droppedFrames = DroppedFrames;
             _bridge?.Dispose();
             _bridge = null;
 
@@ -247,6 +255,7 @@ namespace QuestCam
         public void CancelRecording()
         {
             if (Current != State.Recording) return;
+            if (_readbackPending) _readback.WaitForCompletion();
             Current = State.Stopping;
             _bridge?.Cancel();
             _bridge?.Dispose();
