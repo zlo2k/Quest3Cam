@@ -1,0 +1,35 @@
+{
+  "note": "Output of `adb shell am start ... --es qc_cmd probe` (com.questcam.CameraProbe) on Quest 3, Horizon OS 210. Cameras 50/51 are the passthrough pair; the 1728x1728 and 3456x1728 stream configurations seen in `dumpsys media.camera` belong to system virtual cameras (devices 60/70) that are not exposed to third-party apps.",
+  "cameras": [
+    {
+      "id": "1",
+      "facing": 0,
+      "orientation": 0,
+      "vendorSource": null,
+      "vendorPosition": null,
+      "yuvSizes": ["320x240", "640x360", "640x480", "720x480", "854x480", "800x600", "1024x576", "1024x768", "1280x720", "1280x960", "1600x1200"],
+      "privateSizes": ["320x240", "640x360", "640x480", "720x480", "854x480", "800x600", "1024x576", "1024x768", "1280x720", "1280x960", "1600x1200"],
+      "has1728": false
+    },
+    {
+      "id": "50",
+      "facing": 1,
+      "orientation": 0,
+      "vendorSource": 0,
+      "vendorPosition": 0,
+      "yuvSizes": ["320x240", "640x360", "640x480", "720x480", "720x576", "800x600", "1024x576", "1280x720", "1280x960", "1280x1080", "1280x1280"],
+      "privateSizes": ["320x240", "640x360", "640x480", "720x480", "720x576", "800x600", "1024x576", "1280x720", "1280x960", "1280x1080", "1280x1280"],
+      "has1728": false
+    },
+    {
+      "id": "51",
+      "facing": 1,
+      "orientation": 0,
+      "vendorSource": 0,
+      "vendorPosition": 1,
+      "yuvSizes": ["320x240", "640x360", "640x480", "720x480", "720x576", "800x600", "1024x576", "1280x720", "1280x960", "1280x1080", "1280x1280"],
+      "privateSizes": ["320x240", "640x360", "640x480", "720x480", "720x576", "800x600", "1024x576", "1280x720", "1280x960", "1280x1080", "1280x1280"],
+      "has1728": false
+    }
+  ]
+}

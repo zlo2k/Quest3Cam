@@ -1,0 +1,59 @@
+// Converts a packed RGBA frame into a single NV12 buffer laid out as
+//   [ Y plane: width*height bytes ][ interleaved CbCr: width*(height/2) bytes ]
+// stored in one R8 texture so a single AsyncGPUReadback returns the whole frame.
+#pragma kernel CSMain
+
+Texture2D<float4> _Source;
+RWTexture2D<float> _Out;
+uint _Width;
+uint _Height;
+float _FlipY;   // 1 = flip vertically while writing (render target is bottom-up, video is top-down)
+
+float Luma(float3 c)
+{
+    // BT.601 limited-range luma, same coefficients Android encoders expect for NV12.
+    return saturate(dot(c, float3(0.257, 0.504, 0.098)) + 0.0625);
+}
+
+float3 LoadRGB(int2 p)
+{
+    p = clamp(p, int2(0, 0), int2((int)_Width - 1, (int)_Height - 1));
+    return saturate(_Source.Load(int3(p, 0)).rgb);
+}
+
+[numthreads(8, 8, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    uint totalHeight = _Height + _Height / 2u;
+    if (id.x >= _Width || id.y >= totalHeight)
+        return;
+
+    bool flip = _FlipY > 0.5;
+
+    if (id.y < _Height)
+    {
+        int srcY = flip ? (int)(_Height - 1u - id.y) : (int)id.y;
+        float3 c = LoadRGB(int2((int)id.x, srcY));
+        _Out[id.xy] = Luma(c);
+    }
+    else
+    {
+        uint uvRow = id.y - _Height;             // 0 .. height/2-1
+        int srcY0 = (int)(uvRow * 2u);
+        int srcY1 = srcY0 + 1;
+        if (flip)
+        {
+            srcY0 = (int)(_Height - 1u - (uint)srcY0);
+            srcY1 = (int)(_Height - 1u - (uint)srcY1);
+        }
+
+        int srcX = (int)(id.x & ~1u);
+        float3 c = (LoadRGB(int2(srcX, srcY0)) + LoadRGB(int2(srcX + 1, srcY0)) +
+                    LoadRGB(int2(srcX, srcY1)) + LoadRGB(int2(srcX + 1, srcY1))) * 0.25;
+
+        float cb = 0.5 - 0.148223 * c.r - 0.290993 * c.g + 0.439216 * c.b;
+        float cr = 0.5 + 0.439216 * c.r - 0.367788 * c.g - 0.071427 * c.b;
+
+        _Out[id.xy] = (id.x & 1u) == 0u ? saturate(cb) : saturate(cr);
+    }
+}

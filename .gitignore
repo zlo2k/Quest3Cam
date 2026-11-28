@@ -1,0 +1,44 @@
+﻿# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+.utmp/
+*.apk
+*.aab
+*.unitypackage
+
+# IDE / tooling
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+ExportedObj/
+sysinfo.txt
+
+# Java plugin build output (sources live in JavaPlugin~)
+JavaPlugin~/build/
+JavaPlugin~/*.log
+
+# Batch logs
+unity-batch.log*
+*.log
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
