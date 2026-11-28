@@ -41,6 +41,7 @@ namespace QuestCam
         private long _frameDurationUs;
         private long _lastFrameIndex = -1;
         private double _startTime;
+        private readonly System.Diagnostics.Stopwatch _clock = new();
         private float _lastDuration;
         private bool _readbackPending;
         private byte[] _frameBytes;
@@ -103,6 +104,9 @@ namespace QuestCam
             }
 
             _startTime = Time.realtimeSinceStartupAsDouble;
+            // Monotonic wall clock: Unity's realtime clock stops while the app is paused, which
+            // used to compress the video timeline against the microphone's own clock.
+            _clock.Restart();
             Current = State.Recording;
             LastError = string.Empty;
             Debug.Log($"[QuestCam] Recording {_width}x{_height}@{_fps} {_settings.codec} {_settings.bitrateMbps}Mbps, encoder={_bridge.EncoderName}");
@@ -145,7 +149,7 @@ namespace QuestCam
             }
             data.CopyTo(_frameBytes);
 
-            long nowUs = (long)((Time.realtimeSinceStartupAsDouble - _startTime) * 1000000.0);
+            long nowUs = _clock.ElapsedTicks * 1000000L / System.Diagnostics.Stopwatch.Frequency;
             long index = nowUs / _frameDurationUs;
 
             if (_lastFrameIndex < 0)
@@ -157,8 +161,16 @@ namespace QuestCam
 
             if (index <= _lastFrameIndex) return;
 
-            // Keep the file constant-frame-rate: duplicate the newest frame for any
-            // frame slots we missed while the GPU/readback was busy (cap the catch-up).
+            // If we fell far behind (system pause, GC, encoder hiccup), jump the index forward
+            // instead of trying to fill the whole gap: filling was capped, so the video timeline
+            // used to lag further behind reality with every stall and drifted away from audio.
+            if (index > _lastFrameIndex + 8)
+            {
+                _lastFrameIndex = index - 1;
+            }
+
+            // Otherwise keep the file constant-frame-rate: duplicate the newest frame for the
+            // frame slots we missed while the GPU/readback was busy.
             long target = _lastFrameIndex + 6;
             if (index < target) target = index;
             while (_lastFrameIndex < target)

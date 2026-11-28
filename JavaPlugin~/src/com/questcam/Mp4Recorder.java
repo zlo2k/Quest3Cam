@@ -399,6 +399,9 @@ public final class Mp4Recorder {
             Log.i(TAG, "finish: draining");
             try {
                 eosRequested = true;
+        // Cut audio at the moment we stop: otherwise the microphone keeps capturing while the
+        // video drains and the file ends up with an audio tail longer than the picture.
+        audioEnabled = false;
                 stopAudioThread(true);
                 joinQuietly(videoThread, 8000L);
                 if (videoThread != null && videoThread.isAlive()) {
@@ -486,6 +489,11 @@ public final class Mp4Recorder {
         }
         audioStartRequested = true;
         try {
+            // Audio starts together with the first video frame, so anchor its clock here and
+            // skip the latch: the first audio sample and the first video frame share PTS 0.
+            originUs = System.nanoTime() / 1000L;
+            audioOffsetUs = 0L;
+            audioOffsetLatched = true;
             startAudio(pendingAudioSampleRate, pendingAudioChannels);
         } catch (Throwable t) {
             Log.w(TAG, "audio start failed: " + describe(t));
