@@ -27,6 +27,7 @@ namespace QuestCam
         public PassthroughCameraAccess Left { get; private set; }
         public PassthroughCameraAccess Right { get; private set; }
 
+        public static readonly Vector2Int HighResolution = new(1728, 1728);
         public Vector2Int EyeResolution { get; private set; }
         public int RequestedFps { get; private set; }
         public bool IsReady => Current == State.Ready && (!_useLeft || LeftTexture != null) && (!_useRight || RightTexture != null);
@@ -88,7 +89,7 @@ namespace QuestCam
             var sizes = GetSupportedResolutions();
             if (automatic)
             {
-                requestedEye = sizes.Count > 0 ? sizes[sizes.Count - 1] : new Vector2Int(1728, 1728);
+                requestedEye = sizes.Count > 0 ? sizes[sizes.Count - 1] : HighResolution;
                 for (int i = sizes.Count - 1; i >= 0; i--)
                 {
                     if (sizes[i].x != sizes[i].y) continue;
@@ -97,6 +98,7 @@ namespace QuestCam
                 }
             }
 
+            bool probeHighResolution = !automatic && requestedEye == HighResolution && !sizes.Contains(requestedEye);
             Current = State.Starting;
             var fallback = new Vector2Int(1280, 1280);
             while (true)
@@ -128,7 +130,7 @@ namespace QuestCam
                     if (EyeResolution.x > 0 && EyeResolution.y > 0) break;
                 }
                 DestroyStreams();
-                if (!automatic || requestedEye.x <= fallback.x || !sizes.Contains(fallback))
+                if ((!automatic && !probeHighResolution) || requestedEye.x <= fallback.x || !sizes.Contains(fallback))
                 {
                     Fail("Не удалось открыть выбранный режим камеры. Попробуйте другой размер или 30 fps.");
                     yield break;

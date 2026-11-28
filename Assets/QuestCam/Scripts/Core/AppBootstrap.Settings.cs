@@ -17,6 +17,11 @@ namespace QuestCam
             }
             var resOptions = new List<string> { "Авто · максимум 1:1" };
             var resValues = new List<Vector2Int>();
+            if (!_resolutions.Contains(CameraSystem.HighResolution))
+            {
+                resOptions.Add("1728 × 1728 · попробовать");
+                resValues.Add(CameraSystem.HighResolution);
+            }
             foreach (var r in _resolutions)
             {
                 resOptions.Add($"{r.x} × {r.y}");

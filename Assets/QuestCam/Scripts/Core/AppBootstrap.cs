@@ -243,6 +243,13 @@ namespace QuestCam
         {
             _resolutions = Cameras.GetSupportedResolutions();
             _resIndex = FindResolutionIndex(Cameras.EyeResolution);
+            if (Settings.manualResolution && new Vector2Int(Settings.eyeWidth, Settings.eyeHeight) == CameraSystem.HighResolution
+                && Cameras.EyeResolution != CameraSystem.HighResolution)
+            {
+                Settings.manualResolution = false;
+                Settings.Save();
+                UI.Toast($"Запрос 1728×1728: камера выдала {ResolutionLabel()}. Включено авто.", 5f);
+            }
             UI.SetStatus(BuildStatusText());
             UI.SetPreviewLayout(Settings.layout, Cameras.EyeResolution);
             if (UI.Current == AppUI.Screen.Settings) UI.RefreshSettings();
@@ -377,13 +384,12 @@ namespace QuestCam
             if (Recorder.IsRecording)
             {
                 Recorder.StopRecording();
-                UI.Toast("Остановка записи…");
                 return;
             }
             if (!PrepareCapture()) return;
             if (Recorder.StartRecording())
             {
-                UI.Toast("Запись пошла");
+                UI.SetRecording(true, 0f);
             }
             else
             {
@@ -393,7 +399,7 @@ namespace QuestCam
 
         private void OnVideoSaved(string uri)
         {
-            UI.Toast($"Видео сохранено · {Recorder.LastSavedName}", 4f);
+            UI.Toast($"Видео сохранено · {Recorder.ElapsedSeconds:F0} с");
             if (UI.Current == AppUI.Screen.Gallery) OpenGallery();
         }
 
