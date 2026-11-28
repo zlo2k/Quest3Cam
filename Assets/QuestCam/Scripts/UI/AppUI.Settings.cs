@@ -18,10 +18,10 @@ namespace QuestCam.UI
             _settingsPanel = UiKit.CreateRect("SettingsPanel", root);
             UiKit.Stretch(_settingsPanel);
 
-            var bg = UiKit.CreatePanel("Bg", _settingsPanel, UiKit.ColorBg);
-            UiKit.Stretch(bg.rectTransform);
+            var bg = UiKit.CreateRoundedPanel("Bg", _settingsPanel, UiKit.ColorBg, 32);
+            UiKit.Stretch(bg, 12f, 20f, 12f, 20f);
 
-            var title = UiKit.CreateText("Title", _settingsPanel, "<b>Настройки съёмки</b>", 40,
+            var title = UiKit.CreateText("Title", _settingsPanel, "Настройки съёмки", 40,
                 TextAnchor.MiddleLeft);
             UiKit.SetAnchoredRect(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(36f, -40f), new Vector2(800f, 60f));
@@ -32,7 +32,7 @@ namespace QuestCam.UI
                 new Vector2(-36f, -40f), new Vector2(200f, 66f));
 
             var reset = UiKit.CreateButton("Reset", _settingsPanel, "Сбросить", 26, () => App.ResetSettings(),
-                UiKit.ColorDanger);
+                UiKit.ColorPanel);
             UiKit.SetAnchoredRect((RectTransform)reset.transform, new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(-256f, -40f), new Vector2(200f, 66f));
 
@@ -47,7 +47,7 @@ namespace QuestCam.UI
         /// <summary>Rebuilds the settings rows from the app's descriptors (call when values change).</summary>
         public void RefreshSettings()
         {
-            if (_settingsList == null || App == null) return;
+            if (_settingsList == null || App == null || Current != Screen.Settings) return;
             for (int i = _settingsList.childCount - 1; i >= 0; i--)
             {
                 Destroy(_settingsList.GetChild(i).gameObject);
@@ -65,8 +65,7 @@ namespace QuestCam.UI
                 int column = i / rowsPerColumn;
                 int rowIndex = i % rowsPerColumn;
 
-                var panel = UiKit.CreatePanel($"Row{i}", _settingsList, new Color(1f, 1f, 1f, 0.045f));
-                var rect = panel.rectTransform;
+                var rect = UiKit.CreateRoundedPanel($"Row{i}", _settingsList, UiKit.ColorPanel, 16);
                 float columnWidth = 1f / columns;
                 rect.anchorMin = new Vector2(column * columnWidth, 1f);
                 rect.anchorMax = new Vector2((column + 1) * columnWidth, 1f);
@@ -74,7 +73,7 @@ namespace QuestCam.UI
                 rect.anchoredPosition = new Vector2(0f, -rowIndex * rowHeight);
                 rect.sizeDelta = new Vector2(-gap, rowHeight - 13f);
 
-                var label = UiKit.CreateText("Label", panel.transform, row.Label, 22, TextAnchor.MiddleLeft,
+                var label = UiKit.CreateText("Label", rect, row.Label, 22, TextAnchor.MiddleLeft,
                     UiKit.ColorText);
                 UiKit.SetAnchoredRect(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                     new Vector2(18f, 0f), new Vector2(300f, 40f));
@@ -83,8 +82,8 @@ namespace QuestCam.UI
                     ? row.Options[row.Current]
                     : "—";
                 int captured = i;
-                var button = UiKit.CreateButton("Value", panel.transform, value, 22,
-                    () => OpenDropdownFor(captured), UiKit.ColorPanelAlt);
+                var button = UiKit.CreateRoundedButton("Value", rect, value, 22,
+                    () => OpenDropdownFor(captured), UiKit.ColorPanelAlt, 14);
                 UiKit.SetAnchoredRect((RectTransform)button.transform, new Vector2(1f, 0.5f),
                     new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(330f, 52f));
 
@@ -120,8 +119,8 @@ namespace QuestCam.UI
 
             _dropdownTitle = UiKit.CreateText("Title", _dropdownCard, "", 28, TextAnchor.MiddleLeft,
                 UiKit.ColorText);
-            UiKit.SetAnchoredRect(_dropdownTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(24f, -58f), new Vector2(-24f, -8f));
+            UiKit.SetAnchor(_dropdownTitle.rectTransform, new Vector2(0f, 1f), Vector2.one,
+                new Vector2(24f, -62f), new Vector2(-24f, -8f));
 
             _dropdownList = UiKit.CreateRect("List", _dropdownCard);
             UiKit.SetAnchor(_dropdownList, Vector2.zero, Vector2.one, new Vector2(16f, 16f),

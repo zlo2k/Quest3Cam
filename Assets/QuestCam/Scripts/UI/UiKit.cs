@@ -8,11 +8,11 @@ namespace QuestCam.UI
     /// <summary>Small procedural UGUI toolkit (no prefabs, no scenes to hand-edit).</summary>
     public static class UiKit
     {
-        public static readonly Color ColorBg = new(0.06f, 0.065f, 0.075f, 0.96f);
-        public static readonly Color ColorPanel = new(0.13f, 0.14f, 0.16f, 1f);
+        public static readonly Color ColorBg = new(0.055f, 0.085f, 0.10f, 0.92f);
+        public static readonly Color ColorPanel = new(0.105f, 0.16f, 0.18f, 1f);
         public static readonly Color ColorPanelAlt = new(0.18f, 0.19f, 0.22f, 1f);
         public static readonly Color ColorAccent = new(0.24f, 0.62f, 1f, 1f);
-        public static readonly Color ColorAccentSoft = new(0.24f, 0.62f, 1f, 0.28f);
+        public static readonly Color ColorAccentSoft = new(0.15f, 0.38f, 0.39f, 1f);
         public static readonly Color ColorDanger = new(0.93f, 0.24f, 0.28f, 1f);
         public static readonly Color ColorText = new(0.96f, 0.97f, 1f, 1f);
         public static readonly Color ColorTextDim = new(0.66f, 0.69f, 0.76f, 1f);

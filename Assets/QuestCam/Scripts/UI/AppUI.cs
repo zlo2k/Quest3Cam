@@ -23,17 +23,16 @@ namespace QuestCam.UI
         public bool WindowOpen => Current != Screen.Camera;
 
         // dock
-        private Text _modeText;
-        private Text _resText;
+        private Image _photoMode;
+        private Image _videoMode;
         private Text _recTimer;
         private RectTransform _dockIdle;
         private RectTransform _dockRecording;
         private RectTransform _recDot;
         private Image _recordBg;
-        private Text _recordGlyph;
+        private int _timerSecond = -1;
         private Text _status;
         private Text _toast;
-        private Text _hint;
 
         // optional viewfinder
         private GameObject _viewfinderRoot;
@@ -127,48 +126,37 @@ namespace QuestCam.UI
             _dockIdle = UiKit.CreateRect("Idle", _cameraPanel);
             UiKit.Stretch(_dockIdle);
 
-            var pill = UiKit.CreateRoundedPanel("Pill", _dockIdle, new Color(0.05f, 0.06f, 0.08f, 0.55f), 48);
-            UiKit.SetAnchoredRect(pill, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(1100f, 132f));
+            var pill = UiKit.CreateRoundedPanel("Dock", _dockIdle, UiKit.ColorBg, 48);
+            var center = new Vector2(0.5f, 0.5f);
+            UiKit.SetAnchoredRect(pill, center, center, Vector2.zero, new Vector2(796f, 118f));
 
-            _status = UiKit.CreateText("Status", _dockIdle, "запуск камеры…", 24, TextAnchor.MiddleCenter,
-                new Color(1f, 1f, 1f, 0.72f));
-            UiKit.SetAnchoredRect(_status.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -18f), new Vector2(1100f, 40f));
+            var modes = UiKit.CreateRoundedPanel("Modes", pill, UiKit.ColorPanel, 29);
+            UiKit.SetAnchoredRect(modes, center, center, new Vector2(-224f, 0f), new Vector2(292f, 68f));
+            var photo = UiKit.CreateRoundedButton("Photo", modes, "Фото", 25,
+                () => App.SetMode(AppMode.Photo), UiKit.ColorPanel, 26);
+            var video = UiKit.CreateRoundedButton("Video", modes, "Видео", 25,
+                () => App.SetMode(AppMode.Video), UiKit.ColorPanel, 26);
+            UiKit.SetAnchoredRect((RectTransform)photo.transform, center, center, new Vector2(-71f, 0f), new Vector2(138f, 60f));
+            UiKit.SetAnchoredRect((RectTransform)video.transform, center, center, new Vector2(71f, 0f), new Vector2(138f, 60f));
+            _photoMode = photo.GetComponent<Image>();
+            _videoMode = video.GetComponent<Image>();
 
-            var mode = UiKit.CreateRoundedButton("Mode", pill, "ВИДЕО", 28,
-                () => App.ToggleMode(), new Color(1f, 1f, 1f, 0.10f), 34);
-            UiKit.SetAnchoredRect((RectTransform)mode.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(18f, 0f), new Vector2(190f, 86f));
-            _modeText = mode.GetComponentInChildren<Text>();
-
-            var res = UiKit.CreateRoundedButton("Res", pill, "1280×1280", 25, () => App.OpenSettings(),
-                new Color(1f, 1f, 1f, 0.07f), 34);
-            UiKit.SetAnchoredRect((RectTransform)res.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(218f, 0f), new Vector2(250f, 86f));
-            _resText = res.GetComponentInChildren<Text>();
-
-            var record = UiKit.CreateRoundedButton("Record", pill, "●", 44, () => App.PrimaryAction(),
-                new Color(0.93f, 0.24f, 0.28f, 1f), 60);
-            UiKit.SetAnchoredRect((RectTransform)record.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(96f, 96f));
+            var ring = UiKit.CreateRoundedPanel("ShutterRing", pill, UiKit.ColorText, 46);
+            UiKit.SetAnchoredRect(ring, center, center, Vector2.zero, new Vector2(92f, 92f));
+            var record = UiKit.CreateRoundedButton("Shutter", ring, "", 24, App.PrimaryAction, UiKit.ColorDanger, 40);
+            UiKit.SetAnchoredRect((RectTransform)record.transform, center, center, Vector2.zero, new Vector2(78f, 78f));
             _recordBg = record.GetComponent<Image>();
-            _recordGlyph = record.GetComponentInChildren<Text>();
+            SetModeLabel(App.Mode);
 
-            var gallery = UiKit.CreateRoundedButton("Gallery", pill, "◈  Галерея", 24,
-                () => App.OpenGallery(), new Color(1f, 1f, 1f, 0.07f), 34);
-            UiKit.SetAnchoredRect((RectTransform)gallery.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-236f, 0f), new Vector2(220f, 86f));
+            var gallery = UiKit.CreateRoundedButton("Gallery", pill, "Галерея", 24, App.OpenGallery, UiKit.ColorPanel, 24);
+            var settings = UiKit.CreateRoundedButton("Settings", pill, "Настройки", 24, App.OpenSettings, UiKit.ColorPanel, 24);
+            UiKit.SetAnchoredRect((RectTransform)gallery.transform, center, center, new Vector2(147f, 0f), new Vector2(144f, 68f));
+            UiKit.SetAnchoredRect((RectTransform)settings.transform, center, center, new Vector2(302f, 0f), new Vector2(156f, 68f));
 
-            var settings = UiKit.CreateRoundedButton("Settings", pill, "⚙  Настройки", 24,
-                () => App.OpenSettings(), new Color(1f, 1f, 1f, 0.07f), 34);
-            UiKit.SetAnchoredRect((RectTransform)settings.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-18f, 0f), new Vector2(210f, 86f));
-
-            _hint = UiKit.CreateText("Hint", _dockIdle, "", 19, TextAnchor.MiddleCenter,
-                new Color(1f, 1f, 1f, 0.45f));
-            UiKit.SetAnchoredRect(_hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 6f), new Vector2(1100f, 30f));
+            var statusBar = UiKit.CreateRoundedPanel("CaptureInfo", _dockIdle, UiKit.ColorBg, 16);
+            UiKit.SetAnchoredRect(statusBar, center, center, new Vector2(0f, 88f), new Vector2(420f, 42f));
+            _status = UiKit.CreateText("Status", statusBar, "Запуск камеры…", 22, TextAnchor.MiddleCenter, UiKit.ColorText);
+            UiKit.Stretch(_status.rectTransform);
 
             // ---------- recording dock: timer + small stop only ----------
             _dockRecording = UiKit.CreateRect("Recording", _cameraPanel);
@@ -469,6 +457,7 @@ namespace QuestCam.UI
 
         public void ShowScreen(Screen screen)
         {
+            HideDropdown();
             Current = screen;
             bool window = screen != Screen.Camera;
             if (_cameraPanel != null) _cameraPanel.gameObject.SetActive(!window);
@@ -510,36 +499,27 @@ namespace QuestCam.UI
             if (_status != null) _status.text = text;
         }
 
-        public void SetHint(string text)
-        {
-            if (_hint != null) _hint.text = text;
-        }
-
         public void SetRecording(bool recording, float seconds)
         {
             if (_dockIdle != null) _dockIdle.gameObject.SetActive(!recording);
             if (_dockRecording != null) _dockRecording.gameObject.SetActive(recording);
 
-            if (_recordGlyph != null) _recordGlyph.text = recording ? "■" : "●";
-            if (_recordBg != null)
-                _recordBg.color = recording ? new Color(0.55f, 0.12f, 0.14f, 1f) : new Color(0.93f, 0.24f, 0.28f, 1f);
-
-            if (_recTimer != null && recording) _recTimer.text = FormatTime(seconds);
+            int second = recording ? Mathf.FloorToInt(seconds) : -1;
+            if (second != _timerSecond)
+            {
+                _timerSecond = second;
+                if (recording) _recTimer.text = FormatTime(seconds);
+            }
             if (_recDot != null && _dockRecording != null)
                 _recDot.gameObject.SetActive(recording && App != null && App.Settings.showRecIndicator);
         }
 
         public void SetModeLabel(AppMode mode)
         {
-            if (_modeText != null) _modeText.text = mode == AppMode.Photo ? "ФОТО" : "ВИДЕО";
-        }
-
-        public void SetLayoutLabel(StereoLayout layout)
-        {
-            if (_resText != null)
-            {
-                _resText.text = $"{App.ResolutionLabel()}  {layout.ShortLabel()}";
-            }
+            bool photo = mode == AppMode.Photo;
+            _photoMode.color = photo ? UiKit.ColorAccentSoft : UiKit.ColorPanel;
+            _videoMode.color = photo ? UiKit.ColorPanel : UiKit.ColorAccentSoft;
+            _recordBg.color = photo ? UiKit.ColorText : UiKit.ColorDanger;
         }
 
         public void SetMicLabel(bool on)
